@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../models/tourist_service_model.dart';
+import 'details_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
   @override
@@ -87,10 +88,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
                               ElevatedButton(
                                 onPressed: () {
                                   // Aquí programaremos la navegación al Slide Deck
+
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => DetailsScreen(service: service),
+                                    ),
+                                  );
+
                                 },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.green[700],
                                   foregroundColor: Colors.white,
+
                                 ),
                                 child: const Text('Ver Detalles'),
                               )

@@ -50,4 +50,7 @@ class TouristService {
       return images.first.imageUrl;
     }
   }
+
+  int get imageCount => images.length;
+
 }
