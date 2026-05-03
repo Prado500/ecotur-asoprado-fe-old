@@ -10,56 +10,128 @@ class AuthService {
 
   // --- 1. LOGIN ---
   Future<Map<String, dynamic>> login(String email, String password) async {
-    final response = await http.post(
-      Uri.parse('$baseUrl/auth/token'),
-      // OJO: FastAPI espera form-data para el login por defecto (OAuth2PasswordRequestForm)
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {
-        'username': email, // FastAPI usa 'username', pero le pasamos el email
-        'password': password,
-      },
-    );
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/usuarios/login'),
+        headers: {
+          'Content-Type': 'application/json; charset=UTF-8',
+          'Accept': 'application/json',
+        },
+        body: json.encode({
+          'email': email.trim(),
+          'password': password,
+        }),
+      );
 
-    if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      final token = data['access_token'];
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        final token = data['access_token'];
 
-      // Guardamos el token en el dispositivo
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_tokenKey, token);
+        // Guardamos el token en el dispositivo
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_tokenKey, token);
 
-      // Extraemos la información útil (como el rol)
-      return {
-        'success': true,
-        'token': token,
-        'role': _getRoleFromToken(token),
-      };
-    } else {
-      return {
-        'success': false,
-        'message': 'Credenciales inválidas',
-      };
+        // Extraemos la información útil (como el rol)
+        return {
+          'success': true,
+          'token': token,
+          'role': _getRoleFromToken(token),
+        };
+      } else {
+        // --- DEFENSA EN PROFUNDIDAD: Manejo seguro de errores (422, 401, 404) ---
+        print(" ERROR FASTAPI LOGIN (${response.statusCode}): ${response.body}");
+
+        try {
+          final data = json.decode(utf8.decode(response.bodyBytes));
+          String errorMessage = 'Error al iniciar sesión (Código: ${response.statusCode})';
+
+          if (data['detail'] != null) {
+            if (data['detail'] is List && data['detail'].isNotEmpty) {
+              // Manejo seguro de errores de validación de Pydantic (Listas)
+              final firstError = data['detail'][0] as Map<String, dynamic>;
+              final locList = firstError['loc'] as List<dynamic>?;
+              final msg = firstError['msg']?.toString() ?? 'Error de validación';
+
+              // Extraemos el nombre del campo de forma segura
+              String fieldName = 'Campo';
+              if (locList != null && locList.isNotEmpty) {
+                fieldName = locList.last.toString();
+              }
+
+              errorMessage = "$fieldName: $msg";
+            } else if (data['detail'] is String) {
+              // Manejo de errores directos de FastAPI (ej: HTTPException detail="Credenciales incorrectas")
+              errorMessage = data['detail'];
+            }
+          }
+          return {'success': false, 'message': errorMessage};
+        } catch (e) {
+          print(' Error al decodificar JSON de error en login: $e');
+          return {'success': false, 'message': 'El servidor devolvió un error (Código: ${response.statusCode})'};
+        }
+      }
+    } catch (e) {
+      // Capturamos caídas de red si el servidor de FastAPI está apagado
+      print(' CRASH DE RED EN FRONTEND (Login): $e');
+      return {'success': false, 'message': 'No se pudo conectar con el servidor.'};
     }
   }
 
+
   // --- 2. REGISTRO ---
-  Future<Map<String, dynamic>> register(String email, String password, String fullName) async {
+  Future<Map<String, dynamic>> register(
+      String email, String password, String firstName, String lastName, String phone, bool dataConsent) async {
+
     final response = await http.post(
-      Uri.parse('$baseUrl/usuarios/registro'),
+      Uri.parse('$baseUrl/usuarios/registro'), // Ajusta si tu ruta es /usuarios/registro
       headers: {'Content-Type': 'application/json'},
-      // Aquí FastAPI sí espera un JSON normal
       body: json.encode({
         'email': email,
+        'first_name': firstName, // Coincide con Pydantic
+        'last_name': lastName,   // Coincide con Pydantic
+        'phone': phone,          // Nuevo campo
         'password': password,
-        'full_name': fullName,
+        'data_consent': dataConsent, // Nuevo campo
       }),
     );
 
     if (response.statusCode == 201) {
       return {'success': true};
     } else {
-      final data = json.decode(response.body);
-      return {'success': false, 'message': data['detail'] ?? 'Error al registrar'};
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        return {'success': true};
+      } else {
+        print(" ERROR FASTAPI (422): ${response.body}");
+
+        try {
+          final data = json.decode(utf8.decode(response.bodyBytes));
+          String errorMessage = 'Error al registrar (Código: ${response.statusCode})';
+
+          if (data['detail'] != null) {
+            if (data['detail'] is List && data['detail'].isNotEmpty) {
+              // Forma segura de leer la lista en Dart
+              final firstError = data['detail'][0] as Map<String, dynamic>;
+              final locList = firstError['loc'] as List<dynamic>?;
+              final msg = firstError['msg']?.toString() ?? 'Error de validación';
+
+              // Extraemos el nombre del campo de forma segura
+              String fieldName = 'Campo';
+              if (locList != null && locList.isNotEmpty) {
+                fieldName = locList.last.toString();
+              }
+
+              errorMessage = "$fieldName: $msg";
+            } else if (data['detail'] is String) {
+              errorMessage = data['detail'];
+            }
+          }
+          return {'success': false, 'message': errorMessage};
+        } catch (e) {
+          print(' Error al decodificar JSON de error: $e');
+          return {'success': false, 'message': 'El servidor devolvió un error (Código: ${response.statusCode})'};
+        }
+      }
+
     }
   }
 
