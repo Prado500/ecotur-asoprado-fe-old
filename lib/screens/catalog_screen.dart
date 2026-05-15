@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../models/tourist_service_model.dart';
 import 'details_screen.dart';
+import 'profile_screen.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key});
@@ -154,7 +155,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   _buildNavItem(Icons.explore, 'Catálogo', isActive: true),
                   _buildNavItem(Icons.confirmation_number_outlined, 'Reservas'),
                   _buildNavItem(Icons.map_outlined, 'Mapa'),
-                  _buildNavItem(Icons.person_outline, 'Perfil'),
+                  _buildNavItem(Icons.person_outline, 'Perfil', onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                    );
+                  }),
                 ],
               ),
             ),
@@ -284,30 +290,35 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   // --- ÍTEM DE LA BARRA INFERIOR ---
-  Widget _buildNavItem(IconData icon, String label, {bool isActive = false}) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          decoration: BoxDecoration(
-            color: isActive ? const Color(0xFF006C49).withOpacity(0.1) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+// --- ÍTEM DE LA BARRA INFERIOR ---
+  Widget _buildNavItem(IconData icon, String label, {bool isActive = false, VoidCallback? onTap}) {
+    return GestureDetector( // <-- Envolvemos todo en un GestureDetector
+      onTap: onTap, // <-- Escucha el clic
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: BoxDecoration(
+              color: isActive ? const Color(0xFF006C49).withOpacity(0.1) : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: isActive ? const Color(0xFF006C49) : const Color(0xFF6B7A7D)),
           ),
-          child: Icon(icon, color: isActive ? const Color(0xFF006C49) : const Color(0xFF6B7A7D)),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label.toUpperCase(),
-          style: TextStyle(
-            fontFamily: 'Space Grotesk',
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.0,
-            color: isActive ? const Color(0xFF006C49) : const Color(0xFF6B7A7D),
+          const SizedBox(height: 4),
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontFamily: 'Space Grotesk',
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.0,
+              color: isActive ? const Color(0xFF006C49) : const Color(0xFF6B7A7D),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
